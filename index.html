@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Académico - Versión Final</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+    
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f9; padding: 20px; max-width: 800px; margin: 0 auto; }
+        h1 { text-align: center; color: #333; }
+        
+        /* Buscador */
+        .search-box { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); display: flex; gap: 10px; }
+        input[type="email"] { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        button { padding: 10px 20px; background-color: #0f6fc5; color: white; border: none; border-radius: 4px; cursor: pointer; transition: 0.3s; }
+        button:hover { background-color: #094d8c; }
+        
+        /* BARRA DE ACCIONES */
+        .actions-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .actions-right { display: flex; gap: 10px; }
+        
+        button.pdf-btn { background-color: #e74c3c; font-size: 0.9em; }
+        button.pdf-btn:hover { background-color: #c0392b; }
+        
+        button.select-btn { background-color: #7f8c8d; font-size: 0.9em; }
+        button.select-btn:hover { background-color: #606f70; }
+
+        /* Tarjeta Alumno */
+        .student-card { background: white; margin-top: 20px; padding: 20px; border-radius: 8px; border-left: 5px solid #0f6fc5; box-shadow: 0 2px 5px rgba(0,0,0,0.1); display: none; }
+        .info-row { margin-bottom: 10px; color: #555; }
+
+        .course-list { margin-top: 20px; display: none; }
+        
+        /* Estilos Curso */
+        .course-item { 
+            background: white; 
+            margin-bottom: 10px; 
+            padding: 15px; 
+            border-radius: 6px; 
+            border: 1px solid #e0e0e0; 
+            display: flex; 
+            flex-direction: column; 
+            transition: all 0.2s ease; 
+        }
+        
+        /* Estilo Curso Oculto */
+        .course-item.hidden-course { 
+            background-color: #f5f5f5; 
+            border: 1px solid #cfcfcf; 
+        }
+        .course-item.hidden-course .course-title { color: #555; }
+        .badge-hidden { 
+            background: #757575; color: white; padding: 2px 8px; border-radius: 4px; 
+            font-size: 0.75em; vertical-align: middle; margin-left: 8px; font-weight: 600;
+        }
+
+        .course-header { display: flex; align-items: flex-start; }
+        .course-select { margin-right: 15px; margin-top: 5px; transform: scale(1.6); cursor: pointer; accent-color: #0f6fc5; }
+        .course-info { flex: 1; cursor: pointer; }
+        
+        /* Categoría Arriba */
+        .course-category {
+            font-size: 0.85em;
+            color: #0f6fc5;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+        .hidden-course .course-category { color: #888; }
+
+        .course-title { font-weight: bold; color: #333; font-size: 1.1em; }
+        .course-last-access { font-size: 0.9em; color: #888; margin-top: 5px; }
+        
+        /* Detalles */
+        .teachers-section { margin-top: 8px; font-size: 0.95em; color: #444; display: none; }
+        .teacher-tag { display: inline-block; background-color: #e3f2fd; color: #0d47a1; padding: 2px 8px; border-radius: 12px; margin-right: 5px; font-size: 0.85em; border: 1px solid #bbdefb; margin-top: 2px; }
+
+        .grades-container { margin-top: 15px; padding-top: 10px; border-top: 1px solid #ccc; display: none; background-color: inherit; padding: 10px; border-radius: 4px; }
+        
+        .grade-item { display: grid; grid-template-columns: 1fr 140px 70px; gap: 10px; padding: 8px 0; border-bottom: 1px solid #ddd; align-items: center; }
+        .grade-name { font-weight: 500; color: #333; }
+        .grade-date { font-size: 0.85em; color: #555; text-align: center; background: rgba(0,0,0,0.05); padding: 4px 8px; border-radius: 4px; }
+        .no-entrega { background: transparent; border: 1px dashed #bbb; color: #888; font-style: italic; }
+        .grade-value { font-weight: bold; color: #2e7d32; text-align: right; font-size: 1.1em;}
+
+        .section-title { margin: 25px 0 15px 0; border-bottom: 2px solid #eee; padding-bottom: 5px; color: #444; font-weight: bold; font-size: 1.1em; display: flex; align-items: center;}
+        .section-hidden { color: #666; border-bottom-color: #ccc; margin-top: 40px;}
+
+        .loading { text-align: center; margin-top: 20px; display: none; color: #666; }
+        .loader-spinner { border: 4px solid #f3f3f3; border-top: 4px solid #0f6fc5; border-radius: 50%; width: 30px; height: 30px; animation: spin 2s linear infinite; margin: 0 auto 10px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .error { color: red; margin-top: 10px; text-align: center; }
+        .instruction { font-size: 0.9em; color: #666; margin-bottom: 10px; font-style: italic;}
+    </style>
+</head>
+<body>
+
+    <h1>Auditoría Académica</h1>
+
+    <div class="search-box">
+        <input type="email" id="emailInput" placeholder="Ingrese el correo del alumno..." />
+        <button onclick="buscarAlumno()">Buscar</button>
+    </div>
+    <div id="errorMsg" class="error"></div>
+    
+    <div id="loading" class="loading">
+        <div class="loader-spinner"></div>
+        <span id="loadingText">Cargando datos...</span>
+    </div>
+
+    <div id="studentCard" class="student-card">
+        <h2 id="studentName"></h2>
+        <div class="info-row"><strong>Email:</strong> <span id="studentEmail"></span></div>
+        <div class="info-row"><strong>Último acceso:</strong> <span id="studentLastAccess"></span></div>
+    </div>
+
+    <div id="courseList" class="course-list">
+        <div class="actions-bar">
+            <h3>Resultados</h3>
+            <div class="actions-right">
+                <button class="select-btn" id="btnSelectAll" onclick="toggleSeleccionarTodos()">Seleccionar Todos</button>
+                <button class="pdf-btn" id="btnPdf" onclick="generarPDFProfesional()">Descargar PDF</button>
+            </div>
+        </div>
+        
+        <p class="instruction">Marca la casilla (☑) para ver detalles.</p>
+        <div id="coursesContainer"></div>
+    </div>
+
+    <script>
+        // --- CONFIGURACIÓN ---
+        const MOODLE_URL = "https://aulavirtual.uarm.edu.pe/"; 
+        const TOKEN = "4932398e28a4ce2f5cbbc3089aae5c2d"; 
+        // ---------------------
+
+        let currentUser = null;
+        let currentCourses = [];
+        let allSelected = false; 
+
+        // --- HELPERS ---
+        function limpiarNombreCategoria(nombre) {
+            if (!nombre) return '';
+            let limpio = nombre;
+            limpio = limpio.replace(/Carrera de /gi, '');
+            limpio = limpio.replace(/Carrera Profesional de /gi, '');
+            limpio = limpio.replace(/Facultad de /gi, '');
+            limpio = limpio.replace(/Escuela de /gi, '');
+            limpio = limpio.replace(/Departamento de /gi, '');
+            limpio = limpio.replace(/Programa de /gi, '');
+            limpio = limpio.replace(/Maestría en /gi, '');
+            limpio = limpio.replace(/Pregrado - /gi, '');
+            limpio = limpio.trim();
+            return limpio.toUpperCase();
+        }
+
+        function limpiarHTML(cadena) {
+            if (!cadena) return '-';
+            const temp = document.createElement('div');
+            temp.innerHTML = cadena;
+            return temp.textContent || temp.innerText || '-';
+        }
+
+        function formatTimestamp(ts) { 
+            if (!ts || ts <= 0) return 'Sin entrega';
+            return new Date(ts * 1000).toLocaleDateString('es-ES', { 
+                day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        // --- LÓGICA PRINCIPAL ---
+        async function buscarAlumno() {
+            const email = document.getElementById('emailInput').value;
+            if (!email) return alert("Ingrese un correo.");
+
+            mostrarLoading(true, "Buscando usuario...");
+            limpiarInterfaz();
+
+            try {
+                const users = await callMoodleAPI('core_user_get_users_by_field', { field: 'email', values: [email] });
+                if (users.length === 0) throw new Error("Usuario no encontrado.");
+                currentUser = users[0];
+                mostrarDatosAlumno(currentUser);
+
+                mostrarLoading(true, "Obteniendo cursos...");
+                const visibleCourses = await callMoodleAPI('core_enrol_get_users_courses', { userid: currentUser.id });
+                
+                mostrarLoading(true, "Auditando historial...");
+                let allCourseIds = new Set(visibleCourses.map(c => c.id));
+                let hiddenCourses = [];
+
+                try {
+                    const gradeOverview = await callMoodleAPI('gradereport_overview_get_course_grades', { userid: currentUser.id });
+                    if (gradeOverview.grades) {
+                        const missingIds = gradeOverview.grades.map(g => g.courseid).filter(id => !allCourseIds.has(id));
+                        if (missingIds.length > 0) {
+                            const recoveredCourses = await callMoodleAPI('core_course_get_courses', { options: { ids: missingIds } });
+                            hiddenCourses = recoveredCourses.map(c => ({ ...c, visible: 0, is_recovered: true }));
+                        }
+                    }
+                } catch (e) { console.warn("Auditoría limitada", e); }
+
+                let combinedCourses = [...visibleCourses, ...hiddenCourses];
+                
+                if (combinedCourses.length === 0) {
+                    mostrarLoading(false);
+                    document.getElementById('courseList').style.display = 'block';
+                    document.getElementById('coursesContainer').innerHTML = '<p>Sin cursos inscritos.</p>';
+                    document.querySelector('.actions-right').style.display = 'none';
+                    return;
+                }
+
+                // Categorías
+                mostrarLoading(true, "Identificando facultades...");
+                try {
+                    const catIds = [...new Set(combinedCourses.map(c => c.category))].filter(id => id > 0);
+                    if (catIds.length > 0) {
+                        const categories = await callMoodleAPI('core_course_get_categories', { criteria: [{ key: 'ids', value: catIds.join(',') }] });
+                        const catMap = {};
+                        categories.forEach(cat => catMap[cat.id] = cat.name);
+                        combinedCourses.forEach(c => { c.categoryName = limpiarNombreCategoria(catMap[c.category] || ''); });
+                    }
+                } catch (e) {}
+
+                // Detalles
+                mostrarLoading(true, `Analizando ${combinedCourses.length} cursos...`);
+                currentCourses = await Promise.all(combinedCourses.map(async (course) => {
+                    try {
+                        const [gradesData, teachersData] = await Promise.all([
+                            callMoodleAPI('gradereport_user_get_grade_items', { courseid: course.id, userid: currentUser.id }),
+                            callMoodleAPI('core_enrol_get_enrolled_users', { courseid: course.id })
+                        ]);
+                        course.gradesData = gradesData;
+                        course.teachersData = teachersData;
+
+                        const assignmentIds = [];
+                        if (gradesData.usergrades?.[0]?.gradeitems) {
+                            gradesData.usergrades[0].gradeitems.forEach(item => {
+                                if (item.itemtype === 'mod' && item.itemmodule === 'assign') assignmentIds.push(item.iteminstance);
+                            });
+                        }
+
+                        let submissionMap = {};
+                        if (assignmentIds.length > 0) {
+                            try {
+                                const submissionsData = await callMoodleAPI('mod_assign_get_submissions', { assignmentids: assignmentIds });
+                                if (submissionsData.assignments) {
+                                    submissionsData.assignments.forEach(assign => {
+                                        const sub = assign.submissions.find(s => s.userid == currentUser.id);
+                                        if (sub && sub.timemodified && sub.status !== 'new') {
+                                            submissionMap[assign.assignmentid] = sub.timemodified;
+                                        }
+                                    });
+                                }
+                            } catch (e) {}
+                        }
+                        course.submissionMap = submissionMap;
+                    } catch (err) {
+                        course.error = true;
+                    }
+                    return course;
+                }));
+
+                renderizarCursosEnPantalla();
+
+            } catch (error) {
+                mostrarError(error.message);
+            } finally {
+                mostrarLoading(false);
+            }
+        }
+
+        // --- RENDERIZADO ---
+        function renderizarCursosEnPantalla() {
+            const container = document.getElementById('coursesContainer');
+            container.innerHTML = '';
+            document.getElementById('courseList').style.display = 'block';
+            
+            // ¡CORRECCIÓN AQUÍ! Aseguramos que los botones se vuelvan a ver
+            document.querySelector('.actions-right').style.display = 'flex';
+            
+            allSelected = false;
+            document.getElementById('btnSelectAll').innerText = "Seleccionar Todos";
+
+            const visibleList = currentCourses.filter(c => c.visible == 1);
+            const hiddenList = currentCourses.filter(c => c.visible != 1);
+
+            if (visibleList.length > 0) {
+                const title = document.createElement('div');
+                title.className = 'section-title';
+                title.innerHTML = '<span>📘</span> Cursos Activos';
+                container.appendChild(title);
+                visibleList.forEach(c => container.appendChild(crearElementoCurso(c, false)));
+            }
+
+            if (hiddenList.length > 0) {
+                const titleH = document.createElement('div');
+                titleH.className = 'section-title section-hidden';
+                titleH.innerHTML = '<span>🔒</span> Cursos Ocultos / Archivados';
+                container.appendChild(titleH);
+                hiddenList.forEach(c => container.appendChild(crearElementoCurso(c, true)));
+            }
+            
+            if (visibleList.length === 0 && hiddenList.length === 0) {
+                container.innerHTML = '<p>No se encontraron cursos.</p>';
+            }
+        }
+
+        function crearElementoCurso(course, isHidden) {
+            const { teachersHtml, gradesHtml, hasTeachers } = construirHtmlDetalles(course);
+            const div = document.createElement('div');
+            div.className = `course-item ${isHidden ? 'hidden-course' : ''}`;
+            
+            const accessText = course.lastaccess ? formatTimestamp(course.lastaccess) : '-';
+            const catName = course.categoryName ? course.categoryName : '';
+
+            div.innerHTML = `
+                <div class="course-header">
+                    <input type="checkbox" class="course-select" value="${course.id}" 
+                           onchange="togglePorCheckbox(this, 'details-${course.id}')">
+                    <div class="course-info" onclick="togglePorTitulo('details-${course.id}')">
+                        ${catName ? `<div class="course-category">${catName}</div>` : ''}
+                        <div class="course-title">
+                            ${course.fullname}
+                            ${isHidden ? '<span class="badge-hidden">OCULTO</span>' : ''}
+                        </div>
+                        <div class="course-last-access">Acceso: ${accessText}</div>
+                    </div>
+                </div>
+                <div id="details-${course.id}" style="display:none;">
+                    <div class="teachers-section" style="display:${hasTeachers ? 'block' : 'none'}">${teachersHtml}</div>
+                    <div class="grades-container" style="display:block">${gradesHtml}</div>
+                </div>
+            `;
+            return div;
+        }
+
+        function togglePorCheckbox(checkbox, detailsId) {
+            const detailsDiv = document.getElementById(detailsId);
+            const itemDiv = checkbox.closest('.course-item');
+            const isHidden = itemDiv.classList.contains('hidden-course');
+            
+            if (checkbox.checked) {
+                detailsDiv.style.display = 'block';
+                itemDiv.style.borderColor = '#0f6fc5'; 
+                itemDiv.style.backgroundColor = isHidden ? '#eef2f5' : '#f0f8ff';
+            } else {
+                detailsDiv.style.display = 'none';
+                itemDiv.style.borderColor = isHidden ? '#cfcfcf' : '#e0e0e0';
+                itemDiv.style.backgroundColor = isHidden ? '#f5f5f5' : 'white';
+            }
+        }
+        function togglePorTitulo(id) {
+            const el = document.getElementById(id);
+            el.style.display = (el.style.display === 'none') ? 'block' : 'none';
+        }
+
+        // --- FUNCIÓN SELECCIONAR TODOS ---
+        function toggleSeleccionarTodos() {
+            allSelected = !allSelected;
+            const btn = document.getElementById('btnSelectAll');
+            btn.innerText = allSelected ? "Deseleccionar Todos" : "Seleccionar Todos";
+
+            const checkboxes = document.querySelectorAll('.course-select');
+            checkboxes.forEach(chk => {
+                if (chk.checked !== allSelected) {
+                    chk.checked = allSelected;
+                    togglePorCheckbox(chk, `details-${chk.value}`);
+                }
+            });
+        }
+
+        // --- DATOS ---
+        function obtenerArrayNotas(course) {
+            if (!course.error && course.gradesData?.usergrades?.[0]?.gradeitems) {
+                const items = course.gradesData.usergrades[0].gradeitems.filter(i => i.itemtype === 'mod' && i.itemmodule === 'assign');
+                return items.map(i => {
+                    let fechaEntrega = 0;
+                    if (course.submissionMap && course.submissionMap[i.iteminstance]) {
+                        fechaEntrega = course.submissionMap[i.iteminstance];
+                    } 
+                    return { 
+                        name: i.itemname, 
+                        grade: limpiarHTML(i.gradeformatted),
+                        dateStr: (fechaEntrega > 0) ? formatTimestamp(fechaEntrega) : 'Sin entrega'
+                    };
+                });
+            }
+            return [];
+        }
+
+        function construirHtmlDetalles(course) {
+            let teachersHtml = '';
+            let hasTeachers = false;
+            if (!course.error && course.teachersData) {
+                const t = course.teachersData.filter(u => u.roles && u.roles.some(r => r.shortname.includes('teacher')));
+                if (t.length > 0) {
+                    teachersHtml = '<strong>Docentes:</strong> ' + t.map(u => `<span class="teacher-tag">🎓 ${u.firstname} ${u.lastname}</span>`).join('');
+                    hasTeachers = true;
+                }
+            }
+
+            let gradesHtml = '<div>No hay tareas calificadas.</div>';
+            const notasArr = obtenerArrayNotas(course);
+            if (notasArr.length > 0) {
+                gradesHtml = notasArr.map(i => {
+                    const claseFecha = i.dateStr === 'Sin entrega' ? 'grade-date no-entrega' : 'grade-date';
+                    return `
+                    <div class="grade-item">
+                        <span class="grade-name">📝 ${i.name}</span>
+                        <span class="${claseFecha}">${i.dateStr}</span>
+                        <span class="grade-value">${i.grade}</span>
+                    </div>`;
+                }).join('');
+            }
+            return { teachersHtml, gradesHtml, hasTeachers };
+        }
+
+        // --- PDF ---
+        function generarPDFProfesional() {
+            const checkboxes = document.querySelectorAll('.course-select:checked');
+            if (checkboxes.length === 0) return alert("Selecciona al menos un curso.");
+
+            const selectedIds = Array.from(checkboxes).map(cb => parseInt(cb.value));
+            const cursosParaImprimir = currentCourses.filter(c => selectedIds.includes(c.id));
+
+            const docDefinition = {
+                content: [
+                    { text: 'Reporte Académico', style: 'header', alignment: 'center' },
+                    { text: `Generado el: ${new Date().toLocaleDateString()}`, style: 'subheader', alignment: 'center', margin: [0, 0, 0, 20] },
+                    
+                    // TABLA DATOS ALUMNO (CORREGIDA Y PROBADA)
+                    {
+                        style: 'studentTable',
+                        table: {
+                            widths: ['*'],
+                            body: [[
+                                {
+                                    stack: [
+                                        { text: [{ text: 'Nombre: ', bold: true }, `${currentUser.firstname} ${currentUser.lastname}`], margin: [0, 2] },
+                                        { text: [{ text: 'Email: ', bold: true }, `${currentUser.email}`], margin: [0, 2] },
+                                        { text: [{ text: 'Último acceso: ', bold: true }, formatTimestamp(currentUser.lastaccess)], margin: [0, 2] }
+                                    ],
+                                    fillColor: '#f5f5f5',
+                                    border: [false, false, false, false],
+                                    margin: [15, 15, 15, 15]
+                                }
+                            ]]
+                        },
+                        layout: 'noBorders'
+                    },
+                    { text: '', margin: [0, 0, 0, 20] }
+                ],
+                styles: {
+                    header: { fontSize: 22, bold: true, color: '#0f6fc5' },
+                    subheader: { fontSize: 12, color: '#666' },
+                    courseCategory: { fontSize: 9, color: '#0f6fc5', bold: true, margin: [0, 15, 0, 2] },
+                    courseTitle: { fontSize: 14, bold: true, color: '#333', margin: [0, 0, 0, 5] },
+                    teacherText: { fontSize: 10, color: '#333', margin: [0, 0, 0, 10] },
+                    tableHeader: { bold: true, fontSize: 10, color: 'white', fillColor: '#0f6fc5', alignment: 'center' },
+                    tableRow: { fontSize: 9, margin: [0, 2, 0, 2] }
+                }
+            };
+
+            cursosParaImprimir.forEach(course => {
+                if (course.categoryName) {
+                    docDefinition.content.push({ text: course.categoryName, style: 'courseCategory' });
+                }
+
+                let titleText = course.fullname;
+                let titleColor = '#333';
+                if (course.visible != 1) {
+                    titleText += " (CURSO OCULTO)";
+                    titleColor = '#555';
+                }
+                docDefinition.content.push({ text: titleText, style: 'courseTitle', color: titleColor });
+                
+                if (!course.error && course.teachersData) {
+                    const t = course.teachersData.filter(u => u.roles && u.roles.some(r => r.shortname.includes('teacher')));
+                    if (t.length > 0) {
+                        const names = t.map(u => `${u.firstname} ${u.lastname}`).join(', ');
+                        docDefinition.content.push({ text: `Docentes: ${names}`, style: 'teacherText' });
+                    }
+                }
+
+                const bodyTable = [];
+                bodyTable.push([
+                    { text: 'Actividad', style: 'tableHeader' }, 
+                    { text: 'Fecha Entrega', style: 'tableHeader', width: 100 },
+                    { text: 'Nota', style: 'tableHeader', width: 50 }
+                ]);
+
+                const notas = obtenerArrayNotas(course);
+                if (notas.length > 0) {
+                    notas.forEach(nota => {
+                        const colorFecha = nota.dateStr === 'Sin entrega' ? '#999' : '#000';
+                        bodyTable.push([
+                            { text: nota.name, style: 'tableRow' },
+                            { text: nota.dateStr, style: 'tableRow', alignment: 'center', color: colorFecha },
+                            { text: nota.grade, style: 'tableRow', alignment: 'center', bold: true }
+                        ]);
+                    });
+                } else {
+                    bodyTable.push([{ text: 'Sin entregas', colSpan: 3, alignment: 'center', italics: true }, {}, {}]);
+                }
+
+                docDefinition.content.push({
+                    table: { headerRows: 1, widths: ['*', 'auto', 'auto'], body: bodyTable },
+                    layout: 'lightHorizontalLines', margin: [0, 0, 0, 15]
+                });
+            });
+
+            pdfMake.createPdf(docDefinition).download(`Reporte_${currentUser.firstname}.pdf`);
+        }
+
+        async function callMoodleAPI(func, params) {
+            let url = `${MOODLE_URL}/webservice/rest/server.php?wstoken=${TOKEN}&wsfunction=${func}&moodlewsrestformat=json`;
+            for (const key in params) {
+                if (typeof params[key] === 'object' && !Array.isArray(params[key])) {
+                    for (const subKey in params[key]) {
+                        if (Array.isArray(params[key][subKey])) {
+                            params[key][subKey].forEach((val, i) => {
+                                url += `&${key}[${subKey}][${i}]=${encodeURIComponent(val)}`;
+                            });
+                        } else {
+                             url += `&${key}[${subKey}]=${encodeURIComponent(params[key][subKey])}`;
+                        }
+                    }
+                } else if (Array.isArray(params[key])) {
+                    if (key === 'criteria') {
+                        params[key].forEach((crit, i) => {
+                            url += `&criteria[${i}][key]=${crit.key}&criteria[${i}][value]=${crit.value}`;
+                        });
+                    } else {
+                        params[key].forEach((val, i) => url += `&${key}[${i}]=${encodeURIComponent(val)}`); 
+                    }
+                } else {
+                    url += `&${key}=${encodeURIComponent(params[key])}`;
+                }
+            }
+            const res = await fetch(url);
+            const data = await res.json();
+            if (data.exception) throw new Error(data.message);
+            return data;
+        }
+        
+        function mostrarDatosAlumno(user) {
+            document.getElementById('studentName').innerText = `${user.firstname} ${user.lastname}`;
+            document.getElementById('studentEmail').innerText = user.email;
+            document.getElementById('studentLastAccess').innerText = formatTimestamp(user.lastaccess);
+            document.getElementById('studentCard').style.display = 'block';
+        }
+        function mostrarLoading(s, t="Cargando...") { 
+            document.getElementById('loading').style.display = s ? 'block' : 'none'; 
+            document.getElementById('loadingText').innerText = t;
+        }
+        function mostrarError(m) { document.getElementById('errorMsg').innerText = m; }
+        function limpiarInterfaz() {
+            document.getElementById('errorMsg').innerText = '';
+            document.getElementById('studentCard').style.display = 'none';
+            document.getElementById('courseList').style.display = 'none';
+            document.querySelector('.actions-right').style.display = 'none'; // Ocultamos los botones al reiniciar
+            currentCourses = [];
+        }
+    </script>
+</body>
+</html>
